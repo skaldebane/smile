@@ -87,6 +87,7 @@ class Picker(Gtk.ApplicationWindow):
         event_controller_keys.connect('key-pressed', self.handle_window_key_press)
         event_controller_keys.connect('key-released', self.handle_window_key_release)
         self.add_controller(event_controller_keys)
+        self.connect('close-request', self.on_close_request)
 
         self.settings.connect('changed::skintone-modifier', self.update_emoji_skintones)
         self.settings.connect('changed::emoji-size-class', self.update_emoji_size)
@@ -487,13 +488,25 @@ class Picker(Gtk.ApplicationWindow):
         elif os.getenv('XDG_SESSION_TYPE') != 'wayland':
             subprocess.check_output(['xdotool', 'key', 'ctrl+v'])
 
-    def default_hiding_action(self, paste_on_exit=True):
+    def on_close_request(self, *args) -> bool:
+        if not self.settings.get_boolean('load-hidden-on-startup'):
+            return False
+
+        # Keep running in the background; the "quit" action still exits the app
+        self.reset_picker()
+        self.set_visible(False)
+        return True
+
+    def reset_picker(self):
         self.search_entry.set_text('')
         self.select_buffer_label.set_text('')
         self.select_buffer_revealer.set_reveal_child(False)
         self.selection = []
         self.set_empty_recent_tip(None)
         self.selected_buttons = []
+
+    def default_hiding_action(self, paste_on_exit=True):
+        self.reset_picker()
 
         if self.settings.get_boolean('iconify-on-esc'):
             self.minimize()
